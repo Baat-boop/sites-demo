@@ -490,7 +490,7 @@ function prompt(complet) {
     L("Téléphone donné dans le formulaire (demander avant de l'afficher)", c.telephone)
   ].filter(Boolean).join("\n");
   const fiche = complet ? CHAMPS.map(f => L(f.label, valeur(f), 1500)).filter(Boolean).join("\n") : "";
-  return `Crée le site vitrine de « ${nom} », un vrai client de Batiste Masson (création de sites pour les entreprises locales, Londinières, Seine-Maritime).
+  return `Crée le site vitrine de « ${nom} », un vrai client de Batiste Masson (création de sites pour les entreprises locales, Amiens et pays de Bray).
 
 <contexte>
 - Formule vendue : ${formule}.
