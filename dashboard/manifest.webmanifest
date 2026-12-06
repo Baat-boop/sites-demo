@@ -1,0 +1,16 @@
+{
+  "name": "Courriers – Batiste Masson",
+  "short_name": "Courriers",
+  "description": "Valider les mails de démarchage préparés par l'Agent Mail, et suivre les visites du site.",
+  "lang": "fr",
+  "start_url": "/dashboard/#courriers",
+  "scope": "/dashboard/",
+  "display": "standalone",
+  "background_color": "#f2ede3",
+  "theme_color": "#f2ede3",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

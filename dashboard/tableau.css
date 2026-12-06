@@ -74,3 +74,66 @@ td.vide { color: var(--discret); }
   .entete__actions select { flex: 1 1 140px; }
   #t-prospects th:nth-child(3), #t-prospects td:nth-child(3) { display: none; }
 }
+
+/* ------------------------------------------------------------------ Onglets */
+.onglets { display: flex; gap: 4px; border-bottom: 1px solid var(--ligne-forte); margin: -8px 0 28px; }
+.onglets a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; color: var(--discret); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.onglets a[aria-current="page"] { color: var(--encre); border-bottom-color: var(--accent); }
+.pastille { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--accent-encre); font-size: 13px; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.actions--courriers select { display: none; }
+.case { display: inline-flex; gap: 10px; align-items: center; cursor: pointer; }
+.case input, .courrier__case input { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
+
+/* ------------------------------------------------------------------ Courriers */
+.titre-vue { font-size: clamp(28px, 6vw, 36px); margin: 0; }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 16px; }
+.filtres button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--ligne-forte); border-radius: 99px; background: var(--papier); font: inherit; font-size: 15px; color: var(--encre); cursor: pointer; }
+.filtres button[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: var(--fond); }
+.filtres span { font-variant-numeric: tabular-nums; opacity: .75; margin-left: 2px; }
+.courriers { display: grid; gap: 8px; }
+.courrier { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--ligne-forte); background: var(--papier); }
+.courrier--suite { border-left: 4px solid var(--accent); }
+.courrier--ligne { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; }
+.courrier--ligne b { display: block; }
+.courrier--suivi { grid-template-columns: minmax(0, 1fr); }
+.courrier__case { display: flex; align-items: flex-start; padding: 16px 4px 16px 14px; cursor: pointer; }
+.courrier details { min-width: 0; }
+.courrier summary { cursor: pointer; display: grid; gap: 3px; padding: 14px 14px 14px 10px; list-style: none; }
+.courrier--suivi summary { padding-left: 14px; }
+.courrier summary::-webkit-details-marker { display: none; }
+.courrier summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.courrier__tete { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.courrier__tete b { font-size: 17px; }
+.courrier__meta { font-size: 14px; color: var(--discret); }
+.courrier__apercu { font-size: 14.5px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.courrier details[open] .courrier__apercu { display: none; }
+.etiquette { font-size: 12.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: #f5dfa8; border: 1px solid #c9a14a; }
+.etiquette[data-statut="envoye"] { background: #cfe5d6; border-color: #4f8a63; }
+.etiquette[data-statut="annule"], .etiquette[data-statut="stop"] { background: transparent; border-color: var(--ligne-forte); color: var(--discret); }
+.modifie { font-size: 13px; font-weight: 600; color: var(--accent); }
+.modifie[hidden] { display: none; }
+.courrier__corps { padding: 0 14px 16px 10px; display: grid; gap: 12px; }
+.courrier--suivi .courrier__corps { padding-left: 14px; }
+.courrier__corps p { margin: 0; word-break: break-word; }
+.courrier__infos { font-size: 15px; }
+.champ-texte { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.champ-texte textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--ligne-forte); border-radius: 3px; background: #fff; font: 400 16px/1.5 var(--texte); resize: vertical; }
+.champ-texte textarea:focus { outline: 3px solid var(--focus); outline-offset: 1px; }
+.courrier pre { white-space: pre-wrap; word-break: break-word; font: 14.5px/1.5 var(--texte); background: #fff; border: 1px solid var(--ligne); padding: 12px; margin: 0; }
+.recu blockquote { margin: 0; padding: 10px 12px; background: #fff; border-left: 3px solid var(--accent); }
+.recu blockquote + blockquote { margin-top: 8px; }
+.recu__date { font-size: 13px; color: var(--discret); }
+.recu__texte { white-space: pre-wrap; }
+
+/* Barre d'actions collée en bas de l'écran (le pouce l'atteint sur téléphone). */
+.barre-choix { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+  margin-top: 14px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--fond); border-top: 1px solid var(--ligne-forte); }
+.barre-choix[hidden] { display: none; }
+.barre-choix__boutons { display: flex; gap: 8px; }
+.barre-choix .bouton { min-height: 48px; padding-inline: 20px; }
+.bouton:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 560px) {
+  .barre-choix__boutons { flex: 1 1 100%; }
+  .barre-choix .bouton { flex: 1; justify-content: center; }
+  .entete__actions.actions--courriers { width: auto; }
+}

@@ -8,6 +8,9 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#f2ede3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-title" content="Courriers">
 <link rel="stylesheet" href="../commun/base.css">
 <link rel="stylesheet" href="tableau.css">
 </head>
@@ -40,6 +43,7 @@
     <p>Accès réservé. Saisissez votre adresse : si elle est autorisée, vous recevez un lien de connexion valable une heure.</p>
     <form id="form-connexion" novalidate>
       <div class="champ"><label for="email">Adresse mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+      <label class="case"><input id="rester" type="checkbox" checked> Rester connecté sur cet appareil</label>
       <button class="bouton" type="submit">Recevoir le lien</button>
       <p class="message" id="message-connexion" role="status"></p>
     </form>
@@ -54,6 +58,35 @@
 
   <!-- Données -->
   <div id="donnees" hidden>
+    <nav class="onglets" aria-label="Rubriques">
+      <a href="#statistiques" id="onglet-stats" aria-current="page">Statistiques</a>
+      <a href="#courriers" id="onglet-courriers">Courriers <span class="pastille" id="pastille" hidden></span></a>
+    </nav>
+
+    <!-- Courriers de l'Agent Mail -->
+    <div id="vue-courriers" hidden>
+      <div class="bloc__tete">
+        <h1 class="titre-vue">Courriers</h1>
+        <button class="bouton bouton--clair bouton--petit" id="actualiser" type="button">Actualiser</button>
+      </div>
+      <p class="note">L'agent passe toutes les 3 heures, de 7 h à 22 h. Ce que vous validez part à son passage suivant, 10 envois par jour au plus.</p>
+      <div class="filtres" role="group" aria-label="Afficher">
+        <button type="button" data-filtre="valider" aria-pressed="true">À valider <span></span></button>
+        <button type="button" data-filtre="attente" aria-pressed="false">Prochain passage <span></span></button>
+        <button type="button" data-filtre="suivi" aria-pressed="false">Suivi <span></span></button>
+      </div>
+      <p class="message" id="message-courriers" role="status"></p>
+      <div id="liste-courriers" class="courriers"></div>
+      <div class="barre-choix" id="barre-choix" hidden>
+        <label class="case"><input type="checkbox" id="tout-cocher"> <span id="compte-choix">Tout cocher</span></label>
+        <div class="barre-choix__boutons">
+          <button class="bouton bouton--clair" id="refuser" type="button" disabled>Refuser</button>
+          <button class="bouton" id="envoyer" type="button" disabled>Envoyer</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="vue-stats">
     <section aria-labelledby="chiffres-titre">
       <h2 id="chiffres-titre" class="sr">Chiffres clés</h2>
       <ul class="chiffres" id="chiffres"></ul>
@@ -89,6 +122,7 @@
       </div>
       <div id="reponses" class="reponses"></div>
     </section>
+    </div>
   </div>
 </main>
 <script src="tableau.js"></script>

@@ -25,9 +25,14 @@
   }
 
   // ------------------------------------------------------------------ Session
-  const lire = () => { try { return JSON.parse(sessionStorage.getItem(SESSION) || "null"); } catch { return null; } };
-  const garder = (s) => { try { sessionStorage.setItem(SESSION, JSON.stringify(s)); } catch {} };
-  const oublier = () => { try { sessionStorage.removeItem(SESSION); } catch {} };
+  // « Rester connecté » : la session est gardée dans localStorage (utile pour l'appli installée sur le
+  // téléphone, qui sinon redemanderait un code à chaque ouverture) ; sinon seulement le temps de l'onglet.
+  const RESTER = "tableau-rester";
+  const resterIci = () => { try { return localStorage.getItem(RESTER) === "1"; } catch { return false; } };
+  const stock = () => (resterIci() ? localStorage : sessionStorage);
+  const lire = () => { try { return JSON.parse(stock().getItem(SESSION) || "null"); } catch { return null; } };
+  const garder = (s) => { try { stock().setItem(SESSION, JSON.stringify(s)); } catch {} };
+  const oublier = () => { try { localStorage.removeItem(SESSION); sessionStorage.removeItem(SESSION); } catch {} };
 
   // Connexion PKCE : le lien du mail revient avec ?code=…, échangé contre une session grâce au vérificateur
   // gardé dans ce navigateur (localStorage, une heure au plus, effacé après usage). Le code seul ne sert à rien.
@@ -109,6 +114,7 @@
     const msg = $("#message-connexion");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = "Écrivez une adresse mail complète."; return; }
     const bouton = e.submitter; bouton.disabled = true;
+    try { if ($("#rester").checked) localStorage.setItem(RESTER, "1"); else localStorage.removeItem(RESTER); } catch {}
     try {
       const defi = await nouveauPkce();
       await fetch(SUPA + "/auth/v1/otp?redirect_to=" + encodeURIComponent(location.origin + "/dashboard/"), {
@@ -144,7 +150,9 @@
   $("#deconnexion").addEventListener("click", async () => {
     const s = lire();
     if (s) fetch(SUPA + "/auth/v1/logout", { method: "POST", headers: { apikey: CLE_PUBLIQUE, Authorization: "Bearer " + s.access_token } }).catch(() => {});
-    oublier(); afficherConnexion();
+    oublier(); try { localStorage.removeItem(RESTER); } catch {}
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    afficherConnexion();
   });
 
   // ------------------------------------------------------------------ Chargement des données
@@ -153,7 +161,9 @@
     etat("Chargement…");
     const admin = await (await api("rpc/est_admin", { method: "POST", body: "{}" })).json();
     if (admin !== true) { oublier(); afficherConnexion(); $("#message-connexion").textContent = "Ce compte n'a pas accès au tableau de bord."; return; }
-    $("#connexion").hidden = true; $("#actions").hidden = false;
+    $("#connexion").hidden = true; $("#actions").hidden = false; $("#donnees").hidden = false;
+    await chargerCourriers().catch((e) => { if (e.message === "session") throw e; $("#message-courriers").textContent = "Impossible de lire les courriers. Réessayez dans un instant."; });
+    etat(vueCourriers() ? "" : "Chargement…");
 
     const jours = Number($("#periode").value), site = $("#site").value;
     const depuis = new Date(Date.now() - jours * 86400000).toISOString();
@@ -309,8 +319,178 @@
   for (const id of ["#periode", "#site"]) $(id).addEventListener("change", () => charger().catch(erreur));
   function erreur(e) { if (e && e.message === "session") afficherConnexion(); else etat("Impossible de charger les données. Réessayez dans un instant."); }
 
+  // ------------------------------------------------------------------ Onglets
+  const vueCourriers = () => location.hash === "#courriers";
+  function montrerVue() {
+    const c = vueCourriers();
+    $("#vue-courriers").hidden = !c; $("#vue-stats").hidden = c;
+    $("#actions").classList.toggle("actions--courriers", c);
+    if (c) { $("#onglet-courriers").setAttribute("aria-current", "page"); $("#onglet-stats").removeAttribute("aria-current"); }
+    else { $("#onglet-stats").setAttribute("aria-current", "page"); $("#onglet-courriers").removeAttribute("aria-current"); }
+    if (c && !$("#donnees").hidden) etat("");
+  }
+  window.addEventListener("hashchange", montrerVue);
+
+  // ------------------------------------------------------------------ Courriers de l'Agent Mail
+  // L'agent publie ses brouillons dans la table courriers ; ici on n'écrit que la décision (ok / non) et,
+  // si besoin, un texte corrigé. La base refuse toute décision sur un courrier qui n'est plus un brouillon
+  // ou dont le code a changé entre-temps (nouveau brouillon).
+  let courriers = [], filtre = "valider";
+  const choisis = new Set(), textes = new Map();
+  const decide = (c) => c.statut === "brouillon" && c.decision && c.decision_code === c.code;
+  const categorie = (c) => (c.statut === "brouillon" && !decide(c) ? "valider" : decide(c) || c.statut === "approuve" ? "attente" : "suivi");
+  const dateCourte = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const SUIVI = { envoye: "Envoyé", annule: "Refusé", repondu: "A répondu", stop: "Ne veut plus être contacté" };
+
+  async function chargerCourriers() {
+    courriers = await (await api("courriers?select=*&order=maj_le.desc,nom.asc")).json();
+    for (const cle of [...choisis]) if (!courriers.some((c) => c.cle === cle && categorie(c) === "valider")) choisis.delete(cle);
+    afficherCourriers();
+  }
+
+  function afficherCourriers() {
+    const parCat = { valider: [], attente: [], suivi: [] };
+    for (const c of courriers) parCat[categorie(c)].push(c);
+    parCat.valider.sort((a, b) => (b.suite - a.suite) || a.nom.localeCompare(b.nom, "fr"));
+    parCat.suivi.sort((a, b) => ((b.envoye_le || b.maj_le) > (a.envoye_le || a.maj_le) ? 1 : -1));
+    const n = parCat.valider.length;
+    $("#pastille").hidden = !n; $("#pastille").textContent = n;
+    $("#pastille").setAttribute("aria-label", n + " à valider");
+    if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+    for (const b of document.querySelectorAll("[data-filtre]")) {
+      b.setAttribute("aria-pressed", String(b.dataset.filtre === filtre));
+      b.querySelector("span").textContent = parCat[b.dataset.filtre].length;
+    }
+    const zone = $("#liste-courriers"); zone.replaceChildren();
+    const liste = parCat[filtre];
+    if (!liste.length) {
+      const vide = { valider: courriers.length ? "Rien à valider pour l'instant." : "Aucun courrier : l'agent n'a encore rien publié.", attente: "Rien en attente du prochain passage.", suivi: "Aucun courrier envoyé ou refusé pour l'instant." };
+      zone.append(el("p", { classe: "etat", texte: vide[filtre] }));
+    }
+    for (const c of liste) zone.append(filtre === "valider" ? carteValider(c) : filtre === "attente" ? carteAttente(c) : carteSuivi(c));
+    $("#barre-choix").hidden = filtre !== "valider" || !liste.length;
+    majChoix(liste);
+  }
+
+  function blocReponses(c) {
+    if (!c.reponses?.length) return null;
+    return el("div", { classe: "recu" }, ...c.reponses.slice(-2).map((r) => el("blockquote", {},
+      el("p", { classe: "recu__date", texte: "Sa réponse, " + dateCourte(r.le) }), el("p", { classe: "recu__texte", texte: r.texte || "(vide)" }))));
+  }
+  function infos(c) {
+    return el("p", { classe: "courrier__infos" }, "À : ", el("a", { href: "mailto:" + c.cle, texte: c.cle }),
+      c.telephone ? " · " : null, c.telephone ? el("a", { href: "tel:" + c.telephone.replace(/[^0-9+]/g, ""), texte: c.telephone }) : null);
+  }
+
+  function carteValider(c) {
+    const coche = el("input", { type: "checkbox", "aria-label": "Choisir " + c.nom });
+    coche.checked = choisis.has(c.cle);
+    coche.addEventListener("change", () => { coche.checked ? choisis.add(c.cle) : choisis.delete(c.cle); majChoix(); });
+    const zoneTexte = el("textarea", { "aria-label": "Texte du mail pour " + c.nom, maxlength: "20000", rows: "12" });
+    zoneTexte.value = textes.has(c.cle) ? textes.get(c.cle) : c.texte;
+    const modifie = el("span", { classe: "modifie", texte: "Texte modifié" });
+    const retablir = el("button", { type: "button", classe: "bouton bouton--petit bouton--clair", texte: "Remettre le texte d'origine" });
+    const maj = () => { const m = zoneTexte.value !== c.texte; modifie.hidden = retablir.hidden = !m; if (m) textes.set(c.cle, zoneTexte.value); else textes.delete(c.cle); };
+    zoneTexte.addEventListener("input", maj);
+    retablir.addEventListener("click", () => { zoneTexte.value = c.texte; maj(); zoneTexte.focus(); });
+    maj();
+    const premiere = (c.texte.split("\n").find((l) => l.trim() && !/^bonjour/i.test(l.trim())) || "").slice(0, 140);
+    return el("article", { classe: "courrier" + (c.suite ? " courrier--suite" : "") },
+      el("label", { classe: "courrier__case" }, coche),
+      el("details", {},
+        el("summary", {},
+          el("span", { classe: "courrier__tete" }, el("b", { texte: c.nom }), c.suite ? el("span", { classe: "etiquette", texte: "A répondu" }) : null),
+          el("span", { classe: "courrier__meta", texte: [c.metier, c.suite ? "réponse avec le questionnaire" : "premier mail"].filter(Boolean).join(" · ") }),
+          el("span", { classe: "courrier__apercu", texte: c.suite && c.reponses?.length ? "« " + c.reponses[c.reponses.length - 1].texte.slice(0, 140) + " »" : premiere }),
+          modifie),
+        el("div", { classe: "courrier__corps" },
+          blocReponses(c), infos(c),
+          el("p", {}, el("b", { texte: "Objet : " }), c.objet),
+          el("label", { classe: "champ-texte" }, el("span", { texte: "Texte du mail (vous pouvez le modifier)" }), zoneTexte),
+          el("p", { classe: "note", texte: "La ligne « répondez STOP pour ne plus recevoir de message » est ajoutée automatiquement." }),
+          el("div", { classe: "actions-reponse" }, retablir, /^https:\/\//.test(c.demo || "") ? el("a", { href: c.demo, classe: "bouton bouton--petit bouton--clair", target: "_blank", rel: "noopener", texte: "Voir la démo envoyée" }) : null))));
+  }
+
+  function carteAttente(c) {
+    const prevu = c.statut === "approuve" ? "Validé : part dès que la limite de 10 envois par jour le permet"
+      : c.decision === "ok" ? "Envoi au prochain passage" + (c.texte_modifie ? " (texte modifié)" : "") : "Refus au prochain passage";
+    const annuler = c.statut === "brouillon" ? el("button", { type: "button", classe: "bouton bouton--petit bouton--clair", texte: "Annuler", "aria-label": "Annuler la décision pour " + c.nom, auclick: async (e) => {
+      e.currentTarget.disabled = true;
+      const ok = await ecrireDecision(c, { decision: null, decision_code: null, texte_modifie: null, decide_le: null });
+      $("#message-courriers").textContent = ok ? `${c.nom} est revenu dans « À valider ».` : "Trop tard : l'agent est déjà passé. Actualisez.";
+      await chargerCourriers().catch(erreur);
+    } }) : null;
+    return el("article", { classe: "courrier courrier--ligne" },
+      el("div", {}, el("b", { texte: c.nom }), el("span", { classe: "courrier__meta", texte: prevu + (c.decide_le ? " · décidé le " + dateCourte(c.decide_le) : "") })),
+      annuler);
+  }
+
+  function carteSuivi(c) {
+    const date = c.statut === "envoye" ? dateCourte(c.envoye_le) : dateCourte(c.maj_le);
+    return el("article", { classe: "courrier courrier--suivi" },
+      el("details", {},
+        el("summary", {},
+          el("span", { classe: "courrier__tete" }, el("b", { texte: c.nom }), el("span", { classe: "etiquette", "data-statut": c.statut, texte: SUIVI[c.statut] || c.statut })),
+          el("span", { classe: "courrier__meta", texte: [c.metier, (c.statut === "envoye" ? "envoyé le " : "") + date, c.suite ? "a déjà répondu une fois" : ""].filter(Boolean).join(" · ") })),
+        el("div", { classe: "courrier__corps" }, blocReponses(c), infos(c),
+          el("p", {}, el("b", { texte: "Objet : " }), c.objet), el("pre", { texte: c.texte }))));
+  }
+
+  function majChoix(liste) {
+    const aValider = liste || courriers.filter((c) => categorie(c) === "valider");
+    const n = choisis.size;
+    $("#compte-choix").textContent = n ? `${n} choisi${n > 1 ? "s" : ""} sur ${aValider.length}` : "Tout cocher";
+    $("#tout-cocher").checked = n > 0 && n === aValider.length;
+    $("#tout-cocher").indeterminate = n > 0 && n < aValider.length;
+    $("#envoyer").disabled = $("#refuser").disabled = !n;
+    $("#envoyer").textContent = n ? `Envoyer (${n})` : "Envoyer";
+    $("#refuser").textContent = n ? `Refuser (${n})` : "Refuser";
+  }
+
+  // Renvoie vrai si la ligne a bien été modifiée (la RLS ignore en silence une ligne qui n'est plus un brouillon).
+  async function ecrireDecision(c, champs) {
+    try {
+      const r = await api(`courriers?cle=eq.${encodeURIComponent(c.cle)}&code=eq.${encodeURIComponent(c.code)}&statut=eq.brouillon`,
+        { method: "PATCH", body: JSON.stringify(champs), headers: { Prefer: "return=representation" } });
+      return (await r.json()).length === 1;
+    } catch (e) { if (e.message === "session") throw e; return false; }
+  }
+
+  async function decider(decision) {
+    const liste = courriers.filter((c) => choisis.has(c.cle) && categorie(c) === "valider");
+    if (!liste.length) return;
+    const msg = $("#message-courriers");
+    const trop = liste.filter((c) => decision === "ok" && textes.has(c.cle) && textes.get(c.cle).trim().length < 20);
+    if (trop.length) { msg.textContent = `Le texte de ${trop[0].nom} est trop court (20 caractères au moins).`; return; }
+    $("#envoyer").disabled = $("#refuser").disabled = true; msg.textContent = "Enregistrement…";
+    const maintenant = new Date().toISOString();
+    const res = await Promise.all(liste.map((c) => ecrireDecision(c, {
+      decision, decision_code: c.code, decide_le: maintenant,
+      texte_modifie: decision === "ok" && textes.has(c.cle) ? textes.get(c.cle).trim() : null,
+    }).then((ok) => [c, ok])));
+    const reussis = res.filter(([, ok]) => ok), rates = res.filter(([, ok]) => !ok);
+    for (const [c] of reussis) { choisis.delete(c.cle); textes.delete(c.cle); }
+    const n = reussis.length;
+    const verbe = decision === "ok" ? (n > 1 ? "partiront" : "partira") : (n > 1 ? "seront refusés" : "sera refusé");
+    msg.textContent = (n ? `${n} courrier${n > 1 ? "s" : ""} ${verbe} au prochain passage de l'agent (annulable d'ici là dans « Prochain passage »).` : "")
+      + (rates.length ? ` ${rates.length} n'${rates.length > 1 ? "ont" : "a"} pas pu être enregistré${rates.length > 1 ? "s" : ""} (déjà traité${rates.length > 1 ? "s" : ""} par l'agent ?).` : "");
+    await chargerCourriers().catch(erreur);
+  }
+
+  $("#envoyer").addEventListener("click", () => decider("ok").catch(erreur));
+  $("#refuser").addEventListener("click", () => decider("non").catch(erreur));
+  $("#tout-cocher").addEventListener("change", (e) => {
+    const aValider = courriers.filter((c) => categorie(c) === "valider");
+    if (e.target.checked) aValider.forEach((c) => choisis.add(c.cle)); else choisis.clear();
+    for (const box of document.querySelectorAll(".courrier__case input")) box.checked = e.target.checked;
+    majChoix(aValider);
+  });
+  for (const b of document.querySelectorAll("[data-filtre]")) b.addEventListener("click", () => { filtre = b.dataset.filtre; $("#message-courriers").textContent = ""; afficherCourriers(); });
+  $("#actualiser").addEventListener("click", () => { $("#message-courriers").textContent = ""; chargerCourriers().catch(erreur); });
+
   // ------------------------------------------------------------------ Démarrage
   (async () => {
+    montrerVue();
     depuisLien();
     await depuisCode().catch(() => null);
     if (!lire()) afficherConnexion(); else charger().catch(erreur);
