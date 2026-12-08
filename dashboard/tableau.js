@@ -394,13 +394,14 @@
     zoneTexte.addEventListener("input", maj);
     retablir.addEventListener("click", () => { zoneTexte.value = c.texte; maj(); zoneTexte.focus(); });
     maj();
+    const relance = estRelance(c);
     const premiere = (c.texte.split("\n").find((l) => l.trim() && !/^bonjour/i.test(l.trim())) || "").slice(0, 140);
     return el("article", { classe: "courrier" + (c.suite ? " courrier--suite" : "") },
       el("label", { classe: "courrier__case" }, coche),
       el("details", {},
         el("summary", {},
-          el("span", { classe: "courrier__tete" }, el("b", { texte: c.nom }), c.suite ? el("span", { classe: "etiquette", texte: "A répondu" }) : null),
-          el("span", { classe: "courrier__meta", texte: [c.metier, c.suite ? "réponse avec le questionnaire" : "premier mail"].filter(Boolean).join(" · ") }),
+          el("span", { classe: "courrier__tete" }, el("b", { texte: c.nom }), c.suite ? el("span", { classe: "etiquette", texte: "A répondu" }) : relance ? el("span", { classe: "etiquette etiquette--relance", texte: "Relance" }) : null),
+          el("span", { classe: "courrier__meta", texte: [c.metier, c.suite ? "réponse avec le questionnaire" : relance ? "pas de réponse au 1er mail, relance unique" : "premier mail"].filter(Boolean).join(" · ") }),
           el("span", { classe: "courrier__apercu", texte: c.suite && c.reponses?.length ? "« " + c.reponses[c.reponses.length - 1].texte.slice(0, 140) + " »" : premiere }),
           modifie),
         el("div", { classe: "courrier__corps" },
@@ -410,6 +411,9 @@
           el("p", { classe: "note", texte: "La ligne « répondez STOP pour ne plus recevoir de message » est ajoutée automatiquement." }),
           el("div", { classe: "actions-reponse" }, retablir, /^https:\/\//.test(c.demo || "") ? el("a", { href: c.demo, classe: "bouton bouton--petit bouton--clair", target: "_blank", rel: "noopener", texte: "Voir la démo envoyée" }) : null))));
   }
+
+  // Une relance est le seul brouillon sans réponse dont l'objet commence par « Re: » (l'agent le préfixe).
+  function estRelance(c) { return !c.suite && /^re\s*:/i.test(c.objet || ""); }
 
   function carteAttente(c) {
     const prevu = c.statut === "approuve" ? "Validé : part dès que la limite de 10 envois par jour le permet"
@@ -431,7 +435,7 @@
       el("details", {},
         el("summary", {},
           el("span", { classe: "courrier__tete" }, el("b", { texte: c.nom }), el("span", { classe: "etiquette", "data-statut": c.statut, texte: SUIVI[c.statut] || c.statut })),
-          el("span", { classe: "courrier__meta", texte: [c.metier, (c.statut === "envoye" ? "envoyé le " : "") + date, c.suite ? "a déjà répondu une fois" : ""].filter(Boolean).join(" · ") })),
+          el("span", { classe: "courrier__meta", texte: [c.metier, (c.statut === "envoye" ? "envoyé le " : "") + date, c.suite ? "a déjà répondu une fois" : estRelance(c) ? "relance" : ""].filter(Boolean).join(" · ") })),
         el("div", { classe: "courrier__corps" }, blocReponses(c), infos(c),
           el("p", {}, el("b", { texte: "Objet : " }), c.objet), el("pre", { texte: c.texte }))));
   }

@@ -137,3 +137,4 @@ td.vide { color: var(--discret); }
   .barre-choix .bouton { flex: 1; justify-content: center; }
   .entete__actions.actions--courriers { width: auto; }
 }
+.etiquette--relance { background: transparent; border-color: var(--accent); color: var(--accent); }
