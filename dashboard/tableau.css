@@ -109,7 +109,7 @@ td.vide { color: var(--discret); }
 .courrier details[open] .courrier__apercu { display: none; }
 .etiquette { font-size: 12.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: #f5dfa8; border: 1px solid #c9a14a; }
 .etiquette[data-statut="envoye"] { background: #cfe5d6; border-color: #4f8a63; }
-.etiquette[data-statut="annule"], .etiquette[data-statut="stop"] { background: transparent; border-color: var(--ligne-forte); color: var(--discret); }
+.etiquette[data-statut="annule"], .etiquette[data-statut="stop"], .etiquette[data-statut="invalide"] { background: transparent; border-color: var(--ligne-forte); color: var(--discret); }
 .modifie { font-size: 13px; font-weight: 600; color: var(--accent); }
 .modifie[hidden] { display: none; }
 .courrier__corps { padding: 0 14px 16px 10px; display: grid; gap: 12px; }

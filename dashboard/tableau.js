@@ -340,7 +340,7 @@
   const decide = (c) => c.statut === "brouillon" && c.decision && c.decision_code === c.code;
   const categorie = (c) => (c.statut === "brouillon" && !decide(c) ? "valider" : decide(c) || c.statut === "approuve" ? "attente" : "suivi");
   const dateCourte = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
-  const SUIVI = { envoye: "Envoyé", annule: "Refusé", repondu: "A répondu", stop: "Ne veut plus être contacté" };
+  const SUIVI = { envoye: "Envoyé", annule: "Refusé", repondu: "A répondu", stop: "Ne veut plus être contacté", invalide: "Adresse invalide" };
 
   async function chargerCourriers() {
     courriers = await (await api("courriers?select=*&order=maj_le.desc,nom.asc")).json();
